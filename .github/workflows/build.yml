@@ -49,3 +49,13 @@ jobs:
           path: |
             ~/fox/fox_12.1/out/target/product/tapas/recovery.img
             ~/fox/fox_12.1/out/target/product/tapas/OrangeFox*.zip
+      - name: Build OrangeFox Image
+        run: |
+          cd ~/fox/fox_12.1
+          sed -i 's|/mnt/ccache|/tmp/ccache|g' device/xiaomi/tapas/vendorsetup.sh
+          mkdir -p /tmp/ccache
+          export ALLOW_MISSING_DEPENDENCIES=true
+          export FOX_BUILD_DEVICE="creek"
+          source build/envsetup.sh
+          lunch twrp_tapas-eng
+          mka adbd recoveryimage -j$(nproc --all)
