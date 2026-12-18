@@ -40,16 +40,25 @@ jobs:
           REPO_URL=$(printf "https://%s/%s/%s.git" "github.com" "BoazJtek" "device_xiaomi_sm6225ad-recovery")
           git clone -b fox-12.1 "$REPO_URL" "$DT_DIR"
 
-      - name: Apply BoazJtek Custom Branding & Logo
+      - name: Replace Theme Logos & Branding in bootable/recovery/gui/theme
         run: |
           REC_DIR=~/boazJ/boazJ_12.1/bootable/recovery
+          THEME_DIR="$REC_DIR/gui/theme"
           DT_DIR=~/boazJ/boazJ_12.1/device/xiaomi/tapas
 
+          # 1. Palitan ang lahat ng UI text sa theme XMLs at C++ headers
           find "$REC_DIR/gui" -type f \( -name "*.xml" -o -name "*.cpp" -o -name "*.h" \) -exec sed -i 's/OrangeFox Recovery/BoazJtek Custom Recovery/g' {} +
           sed -i 's/OrangeFox Recovery/BoazJtek Custom Recovery/g' "$REC_DIR/variables.h" 2>/dev/null || true
 
+          # 2. Palitan ang lahat ng full-screen splash images sa bootable/recovery/gui/theme
           if [ -f "$DT_DIR/splash.png" ]; then
-            find "$REC_DIR" -name "splash.png" -exec cp "$DT_DIR/splash.png" {} \;
+            find "$THEME_DIR" -type f -iname "*splash*.png" -exec cp "$DT_DIR/splash.png" {} \;
+            find "$REC_DIR" -maxdepth 3 -type f -iname "*splash*.png" -exec cp "$DT_DIR/splash.png" {} \;
+          fi
+
+          # 3. Palitan ang lahat ng square mascot/fox/about logos sa bootable/recovery/gui/theme
+          if [ -f "$DT_DIR/logo.png" ]; then
+            find "$THEME_DIR" -type f \( -iname "*fox*.png" -o -iname "*logo*.png" -o -iname "*about*.png" \) -exec cp "$DT_DIR/logo.png" {} \;
           fi
 
       - name: Build BoazJtek Custom Recovery Image
