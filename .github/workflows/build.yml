@@ -39,26 +39,21 @@ jobs:
           DT_DIR=~/boazJ/boazJ_12.1/device/xiaomi/tapas
           REPO_URL=$(printf "https://%s/%s/%s.git" "github.com" "BoazJtek" "device_xiaomi_sm6225ad-recovery")
           git clone -b fox-12.1 "$REPO_URL" "$DT_DIR"
+          rm -f "$DT_DIR/logo.png"
 
-      - name: Replace Theme Logos & Branding in bootable/recovery/gui/theme
+      - name: Replace Boot Splash & Branding
         run: |
           REC_DIR=~/boazJ/boazJ_12.1/bootable/recovery
-          THEME_DIR="$REC_DIR/gui/theme"
           DT_DIR=~/boazJ/boazJ_12.1/device/xiaomi/tapas
 
-          # 1. Palitan ang lahat ng UI text sa theme XMLs at C++ headers
+          # 1. Palitan ang UI display title ng "BoazJtek Custom Recovery"
           find "$REC_DIR/gui" -type f \( -name "*.xml" -o -name "*.cpp" -o -name "*.h" \) -exec sed -i 's/OrangeFox Recovery/BoazJtek Custom Recovery/g' {} +
           sed -i 's/OrangeFox Recovery/BoazJtek Custom Recovery/g' "$REC_DIR/variables.h" 2>/dev/null || true
 
-          # 2. Palitan ang lahat ng full-screen splash images sa bootable/recovery/gui/theme
+          # 2. Palitan ang boot splash image (Splash/user.png) at tanggalin ang OrangeFox SVG/text sa splash.xml
           if [ -f "$DT_DIR/splash.png" ]; then
-            find "$THEME_DIR" -type f -iname "*splash*.png" -exec cp "$DT_DIR/splash.png" {} \;
-            find "$REC_DIR" -maxdepth 3 -type f -iname "*splash*.png" -exec cp "$DT_DIR/splash.png" {} \;
-          fi
-
-          # 3. Palitan ang lahat ng square mascot/fox/about logos sa bootable/recovery/gui/theme
-          if [ -f "$DT_DIR/logo.png" ]; then
-            find "$THEME_DIR" -type f \( -iname "*fox*.png" -o -iname "*logo*.png" -o -iname "*about*.png" \) -exec cp "$DT_DIR/logo.png" {} \;
+            find "$REC_DIR" -path "*/Splash/user.png" -exec cp "$DT_DIR/splash.png" {} \;
+            find "$REC_DIR" -name "splash.xml" -exec sed -i '/splash_logo/d; />OrangeFox</d; />Recovery</d' {} \;
           fi
 
       - name: Build BoazJtek Custom Recovery Image
@@ -71,6 +66,7 @@ jobs:
           export OF_MAINTAINER="BoazJtek"
           export FOX_MAINTAINER_PATCH_VERSION="1"
           export FOX_BUILD_TYPE="BoazJtek-Custom"
+          export OF_SPLASH_IMAGE="$HOME/boazJ/boazJ_12.1/device/xiaomi/tapas/splash.png"
           export OF_SPLASH_MAX_SIZE=512
           export FOX_USE_NANO_EDITOR=1
           export FOX_USE_BASH_SHELL=1
