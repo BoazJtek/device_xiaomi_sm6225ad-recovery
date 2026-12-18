@@ -21,13 +21,17 @@
 
 load_touch_drivers() {
     paths="/lib/modules /vendor/lib/modules/1.1";
-    modules="focaltech_ts_i2c goodix_ts_9896 xiaomi_touch_game xiaomi_tp nt36672s_spi td4376_spi";
+    modules="panel_event_notifier msm_drm lct_tp focaltech_ts_i2c goodix_ts_9896 xiaomi_touch_game xiaomi_tp nt36672s_spi td4376_spi";
+
+    for path in $paths; do
+        depmod -b "$path" >/dev/null 2>&1;
+    done
 
     for module in $modules; do
-		# Check if module is not loaded
         if ! lsmod | grep -q "$module"; then
             for path in $paths; do
- 				modprobe -d "$path" "$module" >/dev/null 2>&1;
+                insmod "$path/${module}.ko" >/dev/null 2>&1;
+                modprobe -d "$path" "$module" >/dev/null 2>&1;
             done
         fi
     done
