@@ -32,24 +32,16 @@ jobs:
           cd sync
           ./orangefox_sync.sh --branch 12.1 --path ~/boazJ/boazJ_12.1
 
-      - name: Clone & Convert Device Tree to creek
+      - name: Clone BoazJtek Creek Device Tree
         run: |
-          DT_DIR=~/boazJ/boazJ_12.1/device/xiaomi/creek
+          DT_DIR=~/boazJ/boazJ_12.1/device/xiaomi/tapas
           REPO_URL=$(printf "https://%s/%s/%s.git" "github.com" "BoazJtek" "device_xiaomi_sm6225ad-recovery")
           git clone -b fox-12.1 "$REPO_URL" "$DT_DIR"
-
-          sed -i 's/tapas/creek/g' "$DT_DIR/AndroidProducts.mk" "$DT_DIR/BoardConfig.mk" "$DT_DIR/device.mk" "$DT_DIR/twrp_tapas.mk" 2>/dev/null || true
-          if [ -f "$DT_DIR/twrp_tapas.mk" ]; then
-            mv "$DT_DIR/twrp_tapas.mk" "$DT_DIR/twrp_creek.mk"
-          fi
-          if [ -f "$DT_DIR/vendorsetup.sh" ]; then
-            sed -i 's/tapas/creek/g' "$DT_DIR/vendorsetup.sh"
-          fi
 
       - name: Apply BoazJtek Custom Branding & Logo
         run: |
           REC_DIR=~/boazJ/boazJ_12.1/bootable/recovery
-          DT_DIR=~/boazJ/boazJ_12.1/device/xiaomi/creek
+          DT_DIR=~/boazJ/boazJ_12.1/device/xiaomi/tapas
 
           find "$REC_DIR/gui" -type f \( -name "*.xml" -o -name "*.cpp" -o -name "*.h" \) -exec sed -i 's/OrangeFox Recovery/BoazJtek Custom Recovery/g' {} +
           sed -i 's/OrangeFox Recovery/BoazJtek Custom Recovery/g' "$REC_DIR/variables.h" 2>/dev/null || true
@@ -74,14 +66,17 @@ jobs:
           export FOX_ASH_IS_BASH=1
           export FOX_ENABLE_APP_MANAGER=1
           source build/envsetup.sh
-          lunch twrp_creek-eng
+          lunch twrp_tapas-eng
           set -e
           mka adbd recoveryimage -j$(nproc --all)
 
-          OUT_DIR=~/boazJ/boazJ_12.1/out/target/product/creek
+          OUT_DIR=~/boazJ/boazJ_12.1/out/target/product/tapas
+          FINAL_DIR=~/boazJ/boazJ_12.1/out/target/product/creek
+          mkdir -p "$FINAL_DIR"
+          cp "$OUT_DIR/recovery.img" "$FINAL_DIR/recovery.img"
           ORIG_ZIP=$(ls "$OUT_DIR"/OrangeFox*.zip | head -n 1)
           if [ -f "$ORIG_ZIP" ]; then
-            cp "$ORIG_ZIP" "$OUT_DIR/BoazJtek-Custom-Recovery-creek.zip"
+            cp "$ORIG_ZIP" "$FINAL_DIR/BoazJtek-Custom-Recovery-creek.zip"
           fi
 
       - name: Upload BoazJtek Custom Recovery Artifact
