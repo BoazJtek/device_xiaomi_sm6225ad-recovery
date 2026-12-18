@@ -9,16 +9,12 @@ jobs:
     steps:
       - name: Maximize Build Space & Bypass CCache
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
-          sudo apt-get clean
-          printf '#!/bin/sh\nexec "$@"\n' | sudo tee /usr/bin/ccache > /dev/null
-          sudo chmod +x /usr/bin/ccache
-          df -h
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc && sudo apt-get clean
+          printf '#!/bin/sh\nexec "$@"\n' | sudo tee /usr/bin/ccache > /dev/null && sudo chmod +x /usr/bin/ccache
 
       - name: Install Build Dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
+          sudo apt-get update && sudo apt-get install -y \
             git-core gnupg flex bison build-essential zip curl zlib1g-dev \
             libc6-dev-i386 libncurses5 x11proto-core-dev libx11-dev \
             lib32z1-dev libgl1-mesa-dev libxml2-utils xsltproc unzip \
@@ -30,61 +26,47 @@ jobs:
           git config --global user.name "BoazJtek"
           git config --global user.email "boazjtek@https://github.com"
           SYNC_URL=$(printf "https://%s/%s/%s.git" "gitlab.com" "OrangeFox" "sync")
-          git clone "$SYNC_URL"
-          cd sync
-          ./orangefox_sync.sh --branch 12.1 --path ~/boazJ/boazJ_12.1
+          git clone "$SYNC_URL" && cd sync && ./orangefox_sync.sh --branch 12.1 --path ~/boazJ/boazJ_12.1
 
-      - name: Clone BoazJtek Creek Device Tree
-        run: |
-          DT_DIR=~/boazJ/boazJ_12.1/device/xiaomi/tapas
-          REPO_URL=$(printf "https://%s/%s/%s.git" "github.com" "BoazJtek" "device_xiaomi_sm6225ad-recovery")
-          git clone -b fox-12.1 "$REPO_URL" "$DT_DIR"
-          rm -f "$DT_DIR/logo.png"
-
-      - name: Replace Boot Splash & Branding
+      - name: Clone Tree & Apply BoazJtek Theme/Splash
         run: |
           REC_DIR=~/boazJ/boazJ_12.1/bootable/recovery
           DT_DIR=~/boazJ/boazJ_12.1/device/xiaomi/tapas
+          REPO_URL=$(printf "https://%s/%s/%s.git" "github.com" "BoazJtek" "device_xiaomi_sm6225ad-recovery")
+          git clone -b fox-12.1 "$REPO_URL" "$DT_DIR" && rm -f "$DT_DIR/logo.png"
 
-          # 1. Palitan ang UI display title ng "BoazJtek Custom Recovery"
           find "$REC_DIR/gui" -type f \( -name "*.xml" -o -name "*.cpp" -o -name "*.h" \) -exec sed -i 's/OrangeFox Recovery/BoazJtek Custom Recovery/g' {} +
           sed -i 's/OrangeFox Recovery/BoazJtek Custom Recovery/g' "$REC_DIR/variables.h" 2>/dev/null || true
 
-          # 2. Palitan ang boot splash image (Splash/user.png) at tanggalin ang OrangeFox SVG/text sa splash.xml
+          find "$REC_DIR/gui/theme" -type f -name "*.xml" -exec sed -i \
+            -e 's/#ff8000/#f2b705/gi' -e 's/#ff6f00/#f2b705/gi' -e 's/#ffa000/#ffd54f/gi' \
+            -e 's/color="#ffffff"/color="#f5f0e6"/gi' -e 's/value="#ffffff"/value="#f5f0e6"/gi' {} +
+
           if [ -f "$DT_DIR/splash.png" ]; then
             find "$REC_DIR" -path "*/Splash/user.png" -exec cp "$DT_DIR/splash.png" {} \;
-            find "$REC_DIR" -name "splash.xml" -exec sed -i '/splash_logo/d; />OrangeFox</d; />Recovery</d' {} \;
+            find "$REC_DIR" -name "splash.xml" -exec sed -i '/splash_logo/d; />OrangeFox</d; />Recovery</d; s/1920/2400/g' {} \;
+          fi
+
+          if [ -f "$DT_DIR/background.png" ]; then
+            find "$REC_DIR/gui/theme" -type f \( -iname "background.png" -o -iname "bg.png" \) -exec cp "$DT_DIR/background.png" {} \;
+            mkdir -p "$DT_DIR/recovery/root/twres/images" && cp "$DT_DIR/background.png" "$DT_DIR/recovery/root/twres/images/background.png"
           fi
 
       - name: Build BoazJtek Custom Recovery Image
         run: |
-          set +e
-          cd ~/boazJ/boazJ_12.1
-          export USE_CCACHE=0
-          export ALLOW_MISSING_DEPENDENCIES=true
-          export FOX_BUILD_DEVICE="creek"
-          export OF_MAINTAINER="BoazJtek"
-          export FOX_MAINTAINER_PATCH_VERSION="1"
-          export FOX_BUILD_TYPE="BoazJtek-Custom"
+          set +e && cd ~/boazJ/boazJ_12.1
+          export USE_CCACHE=0 ALLOW_MISSING_DEPENDENCIES=true FOX_BUILD_DEVICE="creek" OF_MAINTAINER="BoazJtek"
+          export FOX_MAINTAINER_PATCH_VERSION="1" FOX_BUILD_TYPE="BoazJtek-Custom" OF_SPLASH_MAX_SIZE=512
           export OF_SPLASH_IMAGE="$HOME/boazJ/boazJ_12.1/device/xiaomi/tapas/splash.png"
-          export OF_SPLASH_MAX_SIZE=512
-          export FOX_USE_NANO_EDITOR=1
-          export FOX_USE_BASH_SHELL=1
-          export FOX_ASH_IS_BASH=1
-          export FOX_ENABLE_APP_MANAGER=1
-          source build/envsetup.sh
-          lunch twrp_tapas-eng
-          set -e
-          mka adbd recoveryimage -j$(nproc --all)
+          export FOX_USE_NANO_EDITOR=1 FOX_USE_BASH_SHELL=1 FOX_ASH_IS_BASH=1 FOX_ENABLE_APP_MANAGER=1
+          source build/envsetup.sh && lunch twrp_tapas-eng
+          set -e && mka adbd recoveryimage -j$(nproc --all)
 
           OUT_DIR=~/boazJ/boazJ_12.1/out/target/product/tapas
           FINAL_DIR=~/boazJ/boazJ_12.1/out/target/product/creek
-          mkdir -p "$FINAL_DIR"
-          cp "$OUT_DIR/recovery.img" "$FINAL_DIR/recovery.img"
+          mkdir -p "$FINAL_DIR" && cp "$OUT_DIR/recovery.img" "$FINAL_DIR/recovery.img"
           ORIG_ZIP=$(ls "$OUT_DIR"/OrangeFox*.zip | head -n 1)
-          if [ -f "$ORIG_ZIP" ]; then
-            cp "$ORIG_ZIP" "$FINAL_DIR/BoazJtek-Custom-Recovery-creek.zip"
-          fi
+          [ -f "$ORIG_ZIP" ] && cp "$ORIG_ZIP" "$FINAL_DIR/BoazJtek-Custom-Recovery-creek.zip"
 
       - name: Upload BoazJtek Custom Recovery Artifact
         uses: actions/upload-artifact@v4
