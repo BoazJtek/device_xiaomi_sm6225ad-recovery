@@ -31,6 +31,7 @@ jobs:
           git clone "$TREE" -b fox-12.1 device/xiaomi/tapas
       - name: Build OrangeFox Image
         run: |
+          set +e
           cd ~/fox/fox_12.1
           cat << 'EOF' > device/xiaomi/tapas/vendorsetup.sh
           export FOX_BUILD_DEVICE="creek"
@@ -48,6 +49,7 @@ jobs:
           export ALLOW_MISSING_DEPENDENCIES=true
           source build/envsetup.sh
           lunch twrp_tapas-eng
+          set -e
           mka adbd recoveryimage -j$(nproc --all)
       - name: Upload Recovery Artifact
         uses: actions/upload-artifact@v4
